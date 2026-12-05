@@ -1,0 +1,47 @@
+name: Archive vocabulary website
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/archive.yml'
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact site and localize four audio links
+        run: |
+          python3 - <<'PY'
+          import urllib.request, pathlib, hashlib
+          source = 'https://tt5qwcmxsol6foku.boba.page/uJpn7CXPrt8vM_WEy-ldMg/index.html'
+          def get(url):
+              return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent':'Mozilla/5.0'}), timeout=120).read()
+          raw = get(source)
+          assert hashlib.sha256(raw).hexdigest() == 'b7ab2ab1fab3cd2ed01b93f6216f9d0c68f8822e275d6dfb7d7d77b68a6d73e5', 'Source changed; review before importing'
+          packs = {
+              'https://bmdxdy7onp7sw3il.boba.page/V_G9ZiKnM5dYZrLehKpADQ/u7.js?v=10':'V_G9ZiKnM5dYZrLehKpADQ/u7.js',
+              'https://bmdxdy7onp7sw3il.boba.page/V_G9ZiKnM5dYZrLehKpADQ/u8.js?v=10':'V_G9ZiKnM5dYZrLehKpADQ/u8.js',
+              'https://gjqyphlfzxsjs5m6.boba.page/Ulkamug1h5x1n-GvygLsvQ/u9.js?v=4':'Ulkamug1h5x1n-GvygLsvQ/u9.js',
+              'https://av6mwcpnpwnmuwrc.boba.page/IEKy7OMmFoqAljEJ39e5pA/u10.js?v=3':'IEKy7OMmFoqAljEJ39e5pA/u10.js',
+          }
+          for url, local in packs.items():
+              content = get(url)
+              assert b'LEWIS_PACK_U' in content, 'Invalid audio pack'
+              path = pathlib.Path(local)
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(content)
+              assert raw.count(url.encode()) == 1
+              raw = raw.replace(url.encode(), local.encode())
+              print(local, len(content), hashlib.sha256(content).hexdigest())
+          pathlib.Path('index.html').write_bytes(raw)
+          print('index.html', len(raw), hashlib.sha256(raw).hexdigest())
+          PY
+      - name: Commit permanent copy
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html V_G9ZiKnM5dYZrLehKpADQ Ulkamug1h5x1n-GvygLsvQ IEKy7OMmFoqAljEJ39e5pA
+          git diff --cached --quiet || git commit -m 'Archive current vocabulary website and all four Lewis audio packs'
+          git push
